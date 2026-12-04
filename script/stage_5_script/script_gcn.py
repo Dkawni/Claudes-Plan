@@ -8,10 +8,6 @@ from local_code.stage_5_code.GCN_model import GCN
 import numpy as np
 import torch
 
-test_data_obj = Dataset_Loader('test', '')
-test_data_obj.dataset_source_folder_path = '../../data/stage_5_data/cora'
-test_data_obj.dataset_name = 'cora-small'
-
 train_data_obj = Dataset_Loader('train', '')
 train_data_obj.dataset_source_folder_path = '../../data/stage_5_data/citeseer'
 train_data_obj.dataset_name = 'citeseer'
