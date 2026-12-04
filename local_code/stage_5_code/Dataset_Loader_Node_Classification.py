@@ -66,9 +66,6 @@ class Dataset_Loader(dataset):
 
         # the following part, you can either put them into the setting class or you can leave them in the dataset loader
         # the following train, test, val index are just examples, sample the train, test according to project requirements
-        idx_train = 0
-        idx_val = 0
-        idx_test = 0
         if self.dataset_name == 'cora':
             idx_train = range(140)
             idx_test = range(200, 1200)
