@@ -16,6 +16,7 @@ class Dataset_Loader(dataset):
 
     def __init__(self, seed=None, dName=None, dDescription=None):
         super(Dataset_Loader, self).__init__(dName, dDescription)
+        self.seed = seed
 
     def adj_normalize(self, mx):
         """normalize sparse matrix"""
@@ -32,10 +33,10 @@ class Dataset_Loader(dataset):
         indices = torch.from_numpy(np.vstack((sparse_mx.row, sparse_mx.col)).astype(np.int64))
         values = torch.from_numpy(sparse_mx.data)
         shape = torch.Size(sparse_mx.shape)
-        return torch.sparse.FloatTensor(indices, values, shape)
+        return torch.sparse_coo_tensor(indices, values, shape)
 
     def encode_onehot(self, labels):
-        classes = set(labels)
+        classes = sorted(set(labels))
         classes_dict = {c: np.identity(len(classes))[i, :] for i, c in enumerate(classes)}
         onehot_labels = np.array(list(map(classes_dict.get, labels)), dtype=np.int32)
         return onehot_labels
@@ -66,23 +67,21 @@ class Dataset_Loader(dataset):
 
         # the following part, you can either put them into the setting class or you can leave them in the dataset loader
         # the following train, test, val index are just examples, sample the train, test according to project requirements
-        if self.dataset_name == 'cora':
-            idx_train = range(140)
-            idx_test = range(200, 1200)
-            idx_val = range(1200, 1500)
-        elif self.dataset_name == 'citeseer':
-            idx_train = range(120)
-            idx_test = range(200, 1200)
-            idx_val = range(1200, 1500)
-        elif self.dataset_name == 'pubmed':
-            idx_train = range(60)
-            idx_test = range(6300, 7300)
-            idx_val = range(6000, 6300)
-        #---- cora-small is a toy dataset I hand crafted for debugging purposes ---
-        elif self.dataset_name == 'cora-small':
-            idx_train = range(5)
-            idx_val = range(5, 10)
-            idx_test = range(5, 10)
+        n_train_per_class = 20
+        n_test_per_class = {'cora': 150, 'citeseer': 200, 'pubmed': 200}[self.dataset_name]
+        rng = np.random.RandomState(self.seed)
+        labels_np = labels.numpy()
+        idx_train, idx_test = [], []
+        for c in np.unique(labels_np):
+            nodes_c = np.where(labels_np == c)[0]
+            rng.shuffle(nodes_c)
+            idx_train.extend(nodes_c[:n_train_per_class])
+            idx_test.extend(nodes_c[n_train_per_class:n_train_per_class + n_test_per_class])
+
+        # validation set (not in ReadMe): 500 random nodes that are in neither train nor test
+        rest = np.setdiff1d(np.arange(len(labels_np)), np.concatenate([idx_train, idx_test]))
+        rng.shuffle(rest)
+        idx_val = rest[:500]
 
         idx_train = torch.LongTensor(idx_train)
         idx_val = torch.LongTensor(idx_val)

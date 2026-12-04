@@ -2,10 +2,10 @@ from local_code.stage_5_code.Dataset_Loader_Node_Classification import Dataset_L
 from local_code.stage_5_code.Result_Saver import Result_Saver
 from local_code.stage_5_code.Evaluate_Metrics import Evaluate_Accuracy, Evaluate_Precision, Evaluate_Recall, Evaluate_F
 from local_code.stage_5_code.Plot_Convergence import plot_training_convergence
-from local_code.stage_5_code.Setting_TrainingTest import Setting_TrainingTest
 from local_code.stage_5_code.GCN_model import GCN
 import numpy as np
 import torch
+import os
 import random
 
 def set_seed(seed):
@@ -17,16 +17,22 @@ def set_seed(seed):
     torch.backends.cudnn.deterministic = True
     torch.backends.cudnn.benchmark = False
 
-train_data_obj = Dataset_Loader('train', '')
-train_data_obj.dataset_source_folder_path = '../../data/stage_5_data/citeseer'
-train_data_obj.dataset_name = 'citeseer'
+dataset_name = 'citeseer'
+
+np.random.seed(2)
+torch.manual_seed(2)
+
+data_obj = Dataset_Loader(seed=2, dName=dataset_name)
+data_obj.dataset_source_folder_path = '../../stage_5_data/' + dataset_name
 
 result_obj = Result_Saver('saver', '')
 result_obj.result_destination_folder_path = '../../result/stage_5_result/GCN_'
-result_obj.result_destination_file_name = 'prediction_result'
+result_obj.result_destination_file_name = 'prediction_result_' + dataset_name
 
 print("***START***")
-data = train_data_obj.load()
+data = data_obj.load()          # one load is enough: the graph is shared
+# Cora is one graph, so train/test are just index splits of the same data.
+# The second load() in your script is likely redundant.
 
 X          = data['graph']['X']
 y          = data['graph']['y']
@@ -34,6 +40,7 @@ adj        = data['graph']['utility']['A']
 idx_train  = data['train_test_val']['idx_train']
 idx_val    = data['train_test_val']['idx_val']
 idx_test   = data['train_test_val']['idx_test']
+print('train', len(idx_train), 'val', len(idx_val), 'test', len(idx_test))
 
 # ---- feature preprocessing ----
 rowsum = X.sum(dim=1, keepdim=True)
@@ -45,6 +52,9 @@ else:
 
 device = 'cuda' if torch.cuda.is_available() else \
          'mps' if torch.backends.mps.is_available() else 'cpu'
+
+model = GCN(in_dim=X.shape[1], hidden_dim=16,
+            num_classes=int(y.max()) + 1).to(device)
 X, adj, y = X.to(device), adj.to(device), y.to(device)
 
 # ---- fixed config ----
@@ -91,11 +101,15 @@ for name, cls in [('Accuracy', Evaluate_Accuracy), ('Precision', Evaluate_Precis
     results[name] = ev.evaluate()
     print(f"{name}: {results[name]:.4f}")
 
-plot_training_convergence(model.history['train_loss'], model.history['train_acc'],
-                          '../../result/stage_5_result', 'Plot Training Convergence',
-                          model.history['val_loss'])
-
+os.makedirs('../../result/stage_5_result/', exist_ok=True)
+# Learning curves
+plot_training_convergence(model.history['train_loss'],
+                          accuracy_history=model.history['train_acc'],
+                          val_loss_history=model.history['val_loss'],
+                          save_path='../../result/stage_5_result/GCN_' + dataset_name + '_convergence.png',
+                          title='GCN Training Convergence (' + dataset_name + ')')
 result_obj.data = {'pred_y': pred, 'true_y': true}
+result_obj.fold_count = 'test'
 result_obj.save()
 
 print("***END***")
