@@ -19,11 +19,11 @@ def set_seed(seed):
     torch.backends.cudnn.benchmark = False
 
 
-dataset_name = 'pubmed'      # 'cora' / 'citeseer' / 'pubmed'
-split_mode = 'random'          # 'readme' (balanced, ReadMe) or 'random' (GCN paper, splits)
+dataset_name = 'citeseer'      # 'cora' / 'citeseer' / 'pubmed'
+split_mode = 'readme'          # 'readme' (balanced, ReadMe) or 'random' (GCN paper, splits)
 
 # hyper-parameters from the GCN paper
-HIDDEN, DROPOUT, LR, WD, EPOCHS = 64, 0.5, 0.01, 5e-4, 200
+HIDDEN, DROPOUT, LR, WD, EPOCHS = 16, 0.5, 0.01, 5e-4, 200
 N_RUNS = 10                    # paper: mean over 10 random splits
 
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
@@ -42,6 +42,7 @@ for run in range(N_RUNS):
     data = data_obj.load()
 
     X          = data['graph']['X']
+    X = X / X.sum(1, keepdim=True).clamp(min=1e-12)
     y          = data['graph']['y']
     adj        = data['graph']['utility']['A']
     idx_train  = data['train_test_val']['idx_train']

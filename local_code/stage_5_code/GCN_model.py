@@ -34,7 +34,6 @@ class GCN(nn.Module):
             {'params': self.gc1.parameters(), 'weight_decay': self.wd},
             {'params': self.gc2.parameters(), 'weight_decay': 0.0},
         ], lr=self.lr)
-        best_val_loss, best_state = float('inf'), None  # NEW
         for ep in range(self.epochs):
             self.train()
             opt.zero_grad()
@@ -51,13 +50,8 @@ class GCN(nn.Module):
                 self.history['val_loss'].append(F.cross_entropy(out[idx_val], y[idx_val]).item())
                 self.history['train_acc'].append((pred[idx_train] == y[idx_train]).float().mean().item())
                 self.history['val_acc'].append((pred[idx_val] == y[idx_val]).float().mean().item())
-            if self.history['val_loss'][-1] < best_val_loss:
-                best_val_loss = self.history['val_loss'][-1]
-                best_state = copy.deepcopy(self.state_dict())
             if ep % 20 == 0:
                 print(f"Epoch {ep:3d} | loss {loss.item():.4f} | val acc {self.history['val_acc'][-1]:.3f}")
-        self.load_state_dict(best_state)
-
 
     def predict(self, X, adj):
         self.eval()
