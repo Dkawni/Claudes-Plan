@@ -22,8 +22,8 @@ def set_seed(seed):
 dataset_name = 'pubmed'      # 'cora' / 'citeseer' / 'pubmed'
 split_mode = 'random'          # 'readme' (balanced, ReadMe) or 'random' (GCN paper, splits)
 
-# hyper-parameters from the GCN paper (p.6 Sec 5.2, p.7 Sec 6.1)
-HIDDEN, DROPOUT, LR, WD, EPOCHS = 16, 0.5, 0.01, 5e-4, 200
+# hyper-parameters from the GCN paper
+HIDDEN, DROPOUT, LR, WD, EPOCHS = 64, 0.5, 0.01, 5e-4, 200
 N_RUNS = 10                    # paper: mean over 10 random splits
 
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
