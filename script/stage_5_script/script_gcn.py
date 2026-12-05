@@ -8,6 +8,7 @@ import torch
 import os
 import random
 
+
 def set_seed(seed):
     random.seed(seed)
     np.random.seed(seed)
@@ -17,10 +18,8 @@ def set_seed(seed):
     torch.backends.cudnn.deterministic = True
     torch.backends.cudnn.benchmark = False
 
-dataset_name = 'citeseer'
 
-np.random.seed(2)
-torch.manual_seed(2)
+dataset_name = 'citeseer'
 
 data_obj = Dataset_Loader(seed=2, dName=dataset_name)
 data_obj.dataset_source_folder_path = '../../stage_5_data/' + dataset_name
@@ -30,9 +29,7 @@ result_obj.result_destination_folder_path = '../../result/stage_5_result/GCN_'
 result_obj.result_destination_file_name = 'prediction_result_' + dataset_name
 
 print("***START***")
-data = data_obj.load()          # one load is enough: the graph is shared
-# Cora is one graph, so train/test are just index splits of the same data.
-# The second load() in your script is likely redundant.
+data = data_obj.load()
 
 X          = data['graph']['X']
 y          = data['graph']['y']
@@ -40,24 +37,19 @@ adj        = data['graph']['utility']['A']
 idx_train  = data['train_test_val']['idx_train']
 idx_val    = data['train_test_val']['idx_val']
 idx_test   = data['train_test_val']['idx_test']
-print('train', len(idx_train), 'val', len(idx_val), 'test', len(idx_test))
 
-# ---- feature preprocessing ----
+# ---- feature preprocessing (binary features: leave as-is) ----
 rowsum = X.sum(dim=1, keepdim=True)
 rowsum[rowsum == 0] = 1.0
 if X.max() > 1.0:
     X = X / rowsum
+    print("[script] L1-normalized X (raw counts)")
 else:
-    print("[script] binary features — applied IDF weighting")
+    print("[script] binary features — left as-is (IDF disabled)")
 
 device = 'cuda' if torch.cuda.is_available() else \
          'mps' if torch.backends.mps.is_available() else 'cpu'
-
-model = GCN(in_dim=X.shape[1], hidden_dim=16,
-            num_classes=int(y.max()) + 1).to(device)
 X, adj, y = X.to(device), adj.to(device), y.to(device)
-
-# ---- fixed config ----
 
 HIDDEN, DROPOUT, WD = 16, 0.3, 5e-4
 N_SEEDS = 20
@@ -92,6 +84,7 @@ print(f"\nover {N_SEEDS} seeds: mean={np.mean(accs):.4f} ± {np.std(accs):.4f}, 
 # select by VAL LOSS — never by test accuracy
 best_seed, best_acc, best_val, model, pred, true = min(records, key=lambda r: r[2])
 print(f"chosen seed (by val loss): {best_seed}  test={best_acc:.4f}  val_loss={best_val:.4f}")
+
 # ---- evaluate with your metric classes on the chosen run ----
 results = {}
 for name, cls in [('Accuracy', Evaluate_Accuracy), ('Precision', Evaluate_Precision),
@@ -102,12 +95,12 @@ for name, cls in [('Accuracy', Evaluate_Accuracy), ('Precision', Evaluate_Precis
     print(f"{name}: {results[name]:.4f}")
 
 os.makedirs('../../result/stage_5_result/', exist_ok=True)
-# Learning curves
 plot_training_convergence(model.history['train_loss'],
                           accuracy_history=model.history['train_acc'],
                           val_loss_history=model.history['val_loss'],
                           save_path='../../result/stage_5_result/GCN_' + dataset_name + '_convergence.png',
                           title='GCN Training Convergence (' + dataset_name + ')')
+
 result_obj.data = {'pred_y': pred, 'true_y': true}
 result_obj.fold_count = 'test'
 result_obj.save()
