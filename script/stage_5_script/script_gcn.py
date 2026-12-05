@@ -50,8 +50,6 @@ for run in range(N_RUNS):
     if run == 0:
         print('train', len(idx_train), 'val', len(idx_val), 'test', len(idx_test))
 
-    # row-normalize input features (GCN paper p.6 Sec 5.2)
-    X = X / X.sum(1, keepdim=True).clamp(min=1e-12)
 
     X, adj, y = X.to(device), adj.to(device), y.to(device)
     model = GCN(in_dim=X.shape[1], hidden_dim=HIDDEN,
